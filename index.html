@@ -3477,7 +3477,10 @@ pickAll(); showIncoming(); addEventListener('hashchange', showIncoming);
 <script>
 /* ========== Actualizaciones ========== */
 (() => {
-  if (!('caches' in window) || location.protocol === 'file:') return;
+  const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!APP || !('caches' in window) || location.protocol === 'file:') return;   // en la web no hay aviso
+  // la app abre con ?app para que sw.js le sirva su copia guardada
+  if (!new URLSearchParams(location.search).has('app')) return location.replace('./?app');
   const URL_ = new URL('index.html', location.href).href.split('?')[0];
   let busy = false;
   const fresh = () => fetch(URL_ + '?u=' + Date.now(), {cache: 'no-store'});
