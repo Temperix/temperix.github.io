@@ -3752,7 +3752,7 @@ pickAll(); showIncoming(); addEventListener('hashchange', showIncoming);
 <h2 id="uT">Nueva actualización</h2><p>Hay una versión nueva de TEMPERIX.</p><button class="go">Actualizar ahora</button><button class="no">Más tarde</button></div>`;
     document.body.append(d);
     const $ = s => d.querySelector(s), go = $('.go');
-    $('.no').onclick = () => d.remove();   // busy queda activo: no insiste hasta reabrir
+    $('.no').onclick = () => { d.remove(); busy = false; };   // al volver a la app (o reabrirla) vuelve a preguntar
     go.onclick = async () => {
       go.disabled = true; $('.no').hidden = true; d.classList.add('run');
       const set = n => { $('.p').style.strokeDashoffset = 100 - n; $('span').textContent = n + '%'; go.textContent = 'Descargando…'; };
@@ -3781,7 +3781,6 @@ pickAll(); showIncoming(); addEventListener('hashchange', showIncoming);
   }
   navigator.serviceWorker?.ready.then(() => setTimeout(check, 2400));
   addEventListener('online', check);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
 </script>
 <style>
