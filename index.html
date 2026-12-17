@@ -469,6 +469,31 @@ dialog .swatch{height:90px;margin:16px 40px}
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true">
+<svg viewBox="0 0 200 200"><defs><linearGradient id="ig" x1="0" y1="0" x2="0" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#00f0ff"/><stop offset="1" stop-color="#0080ff"/></linearGradient></defs>
+<g fill="none" stroke="url(#ig)" stroke-width="8" stroke-linecap="round">
+<circle class="ring" cx="100" cy="100" r="74" stroke-dasharray="90 26.24"/>
+<path class="ticks" d="M100 6v32M100 162v32M6 100h38M156 100h38"/>
+<path class="tube" pathLength="1" d="M88 122V62a12 12 0 0 1 24 0v60a23 23 0 1 1-24 0z"/>
+<path class="merc" pathLength="1" d="M100 140V82"/></g><circle class="bulb" cx="100" cy="141" r="12" fill="url(#ig)"/></svg>
+<b>TEMPERIX</b><i></i></div>
+<style>
+#intro{position:fixed;inset:0;z-index:10000;background:#101013;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;animation:iOut .45s 1.9s forwards}
+#intro svg{width:min(52vw,220px);overflow:visible;filter:drop-shadow(0 0 14px #00bfff66)}
+#intro .ring{transform-origin:100px 100px;animation:iSpin 1.4s cubic-bezier(.2,.8,.2,1) both}
+#intro .ticks{animation:iFade .5s .6s both}
+#intro .tube{stroke-dasharray:1;animation:iDraw .9s .2s both}
+#intro .merc{stroke-dasharray:1;animation:iDraw .7s .9s both}
+#intro .bulb{animation:iFade .3s .8s both}
+#intro b{color:#eef;font:700 24px system-ui;letter-spacing:.3em;text-indent:.3em;animation:iFade .6s .8s both}
+#intro i{width:150px;height:3px;border-radius:3px;background:linear-gradient(90deg,#00f0ff,#0080ff);transform-origin:left;animation:iBar 1.8s ease-in-out both}
+@keyframes iSpin{from{transform:rotate(-200deg) scale(.5);opacity:0}}
+@keyframes iDraw{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}}
+@keyframes iFade{from{opacity:0}}
+@keyframes iBar{from{transform:scaleX(0)}}
+@keyframes iOut{to{opacity:0;transform:scale(1.08);visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#intro *{animation:none!important}#intro{animation-duration:.2s;animation-delay:.6s}}
+</style>
 <canvas id="snow" aria-hidden="true"></canvas>
 <div class="app">
   <header>
@@ -3323,6 +3348,8 @@ pickAll(); showIncoming(); addEventListener('hashchange', showIncoming);
   let ask = null;
   // dentro de la app instalada no se muestra
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) box.hidden = true;
+  // ¿ya está instalada? (Chrome Android responde desde el navegador)
+  navigator.getInstalledRelatedApps?.().then(apps => { if (apps.length) box.hidden = true; }).catch(() => {});
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; hint.hidden = true; });
   addEventListener('appinstalled', () => { ask = null; box.hidden = true; });
   document.getElementById('btnInstall').addEventListener('click', async () => {
@@ -3447,6 +3474,76 @@ pickAll(); showIncoming(); addEventListener('hashchange', showIncoming);
 })();
 </script>
 
+<script>
+/* ========== Actualizaciones ========== */
+(() => {
+  if (!('caches' in window) || location.protocol === 'file:') return;
+  const URL_ = new URL('index.html', location.href).href.split('?')[0];
+  let busy = false;
+  const fresh = () => fetch(URL_ + '?u=' + Date.now(), {cache: 'no-store'});
+  async function check() {
+    if (busy || !navigator.onLine) return;
+    busy = true;
+    try {
+      const saved = await caches.match(URL_);
+      if (!saved) return;
+      const [a, r] = [await saved.text(), await fresh()];
+      if (r.ok) { const b = await r.text(); if (b !== a && b.includes('</html>')) return show(a.length); }
+    } catch {}
+    busy = false;
+  }
+  function show(size) {
+    const d = document.createElement('div');
+    d.id = 'upd';
+    d.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="uT"><div class="o"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="p" cx="50" cy="50" r="44" pathLength="100"/></svg><span>↓</span></div>
+<h2 id="uT">Nueva actualización</h2><p>Hay una versión nueva de TEMPERIX.</p><button class="go">Actualizar ahora</button><button class="no">Más tarde</button></div>`;
+    document.body.append(d);
+    const $ = s => d.querySelector(s), go = $('.go');
+    $('.no').onclick = () => d.remove();   // busy queda activo: no insiste hasta reabrir
+    go.onclick = async () => {
+      go.disabled = true; $('.no').hidden = true; d.classList.add('run');
+      const set = n => { $('.p').style.strokeDashoffset = 100 - n; $('span').textContent = n + '%'; go.textContent = 'Descargando…'; };
+      try {
+        const r = await fresh();
+        if (!r.ok) throw 0;
+        const rd = r.body.getReader(), parts = [];
+        let got = 0; set(0);
+        for (;;) {
+          const {done, value} = await rd.read();
+          if (done) break;
+          parts.push(value); got += value.length;
+          set(Math.min(99, Math.round(got / size * 100)));
+        }
+        const blob = new Blob(parts, {type: 'text/html; charset=utf-8'});
+        if (!(await blob.text()).includes('</html>')) throw 0;
+        const name = (await caches.keys()).find(n => n.startsWith('thermalab-'));
+        await (await caches.open(name)).put(URL_, new Response(blob, {headers: {'Content-Type': 'text/html; charset=utf-8'}}));
+        set(100); d.classList.add('ok'); $('span').textContent = '✓'; go.textContent = 'Listo, reiniciando…';
+        setTimeout(() => location.reload(), 1200);
+      } catch {
+        d.classList.remove('run'); go.disabled = false; $('.no').hidden = false;
+        go.textContent = 'Reintentar'; $('p').textContent = 'No se pudo descargar. Revisa tu conexión.';
+      }
+    };
+  }
+  navigator.serviceWorker?.ready.then(() => setTimeout(check, 2400));
+  addEventListener('online', check);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
+</script>
+<style>
+#upd{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;background:#000a;backdrop-filter:blur(6px);animation:uF .3s both}
+#upd>div{width:100%;max-width:420px;padding:28px 24px calc(20px + env(safe-area-inset-bottom));background:#17171c;color:#eef;text-align:center;border-radius:28px 28px 0 0;border-top:1px solid #00d5ff55;animation:uUp .5s cubic-bezier(.2,.9,.2,1) both}
+#upd .o{position:relative;width:110px;height:110px;margin:auto;display:grid;place-items:center}
+#upd svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:6;stroke:#ffffff14}
+#upd .p{stroke:#00d5ff;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .3s}
+#upd span{font:700 26px system-ui;color:#00e5ff;animation:uB 1.2s ease-in-out infinite}
+#upd.run span,#upd.ok span{animation:none}
+#upd h2{margin:16px 0 4px}#upd p{margin:0 0 18px;opacity:.7}
+#upd button{display:block;width:100%;padding:14px;margin-top:8px;border:0;border-radius:14px;font:600 16px system-ui;background:none;color:#aab}
+#upd .go{background:linear-gradient(90deg,#00e5ff,#0080ff);color:#041018}
+@keyframes uF{from{opacity:0}}@keyframes uUp{from{transform:translateY(100%)}}@keyframes uB{50%{transform:translateY(7px)}}
+</style>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
