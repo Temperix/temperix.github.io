@@ -48,6 +48,7 @@ input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--a
 
 /* ===== Layout ===== */
 .app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px;max-width:1360px;margin:0 auto}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}
 header h1{font-size:16px;font-weight:650;letter-spacing:.02em}
 .chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
@@ -435,6 +436,13 @@ dialog .swatch{height:90px;margin:16px 40px}
   header{padding:2px 4px 12px}
   header h1{font-size:14px}
   .chip{font-size:11px;padding:2px 8px}
+  /* encabezado en UNA sola fila (igual en web y en app instalada): nada salta a otra línea */
+  header{flex-wrap:nowrap;gap:6px}
+  header h1{flex:0 0 auto}
+  .logo{width:26px;height:26px;margin-right:6px}
+  .chips{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:4px}
+  .chip{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;font-size:10.5px;padding:2px 7px}
+  #hPts,#hRank,.chip b{flex:none}
   main{display:block}
   /* equipo fijo arriba y pestañas pegadas justo debajo */
   .stage{position:sticky;top:0;z-index:10;background:var(--bg2);border-radius:16px 16px 0 0;padding:8px 9px;gap:5px;
